@@ -1,14 +1,10 @@
 {
-  "buildCommand": "npm run build:css",
-  "outputDirectory": ".",
+  "buildCommand": "pip install -r requirements.txt",
+  "runtime": "python@3.11",
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "/api/$1.js"
-    },
-    {
-      "src": "/(.*)",
-      "dest": "/$1.html"
+      "dest": "/index.py"
     }
   ]
 }

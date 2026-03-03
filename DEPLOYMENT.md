@@ -1,295 +1,496 @@
-# Event Management Backend - Deployment Guide
+# Event Management Website - Python Backend Deployment Guide
 
-## Overview
-This guide covers how to deploy the Event Management backend to Vercel and set up the MongoDB database.
+## Project Overview
+
+This is a pure Python MongoDB-backed REST API for an Event Management website built without any framework. The backend uses:
+- **Python 3.11** - Core language
+- **MongoDB** - Database
+- **PyJWT** - JSON Web Token authentication
+- **bcrypt** - Password hashing
+- **Vercel** - Hosting platform
 
 ## Prerequisites
-- Vercel account (free tier available at vercel.com)
-- MongoDB Atlas account (free tier available at mongodb.com/cloud/atlas)
-- Node.js 18+ installed locally
-- Git repository with this code
 
-## Step 1: Set Up MongoDB Atlas
+Before deploying, ensure you have:
+1. A MongoDB Atlas account (free tier available)
+2. A Vercel account
+3. Git repository connected to Vercel
+4. Python 3.11+ installed locally
 
-### Create a MongoDB Cluster
-1. Go to [MongoDB Atlas](https://mongodb.com/cloud/atlas)
+## Local Development Setup
+
+### 1. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 2. Configure Environment Variables
+
+Copy `.env.example` to `.env` and fill in your values:
+
+```bash
+cp .env.example .env
+```
+
+Edit `.env`:
+```
+MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/?retryWrites=true&w=majority
+MONGODB_DB=event_management
+JWT_SECRET=your-super-secret-key-at-least-32-characters-long
+```
+
+### 3. Test Locally
+
+Run a simple test:
+```bash
+python -c "from db import get_db; db = get_db(); print('Connected to MongoDB:', db.name)"
+```
+
+## MongoDB Atlas Setup
+
+### Step 1: Create a Cluster
+
+1. Go to [MongoDB Atlas](https://www.mongodb.com/cloud/atlas)
 2. Sign up or log in
-3. Click "Create" to build a new cluster
-4. Choose "Free" tier (M0)
+3. Create a new project
+4. Build a Database (free M0 cluster)
 5. Select your preferred region
-6. Click "Create Cluster"
+6. Wait for cluster to be deployed (typically 2-5 minutes)
 
-### Create Database User
-1. In the left sidebar, go to "Security" → "Database Access"
-2. Click "Add New Database User"
-3. Choose "Password" authentication
-4. Create a username and secure password (save these!)
-5. Ensure user has "Read and write to any database" permission
-6. Click "Add User"
+### Step 2: Create Database User
 
-### Get Connection String
-1. Go to "Deployment" → "Database"
+1. Go to Database Access in the left sidebar
+2. Create Database User
+3. Username: `event_admin`
+4. Password: Generate a strong password
+5. Database User Privileges: `readWriteAnyDatabase`
+6. Add User
+
+### Step 3: Whitelist IP Address
+
+1. Go to Network Access
+2. Click "Add IP Address"
+3. For development: Add your IP address
+4. For production on Vercel: Add `0.0.0.0/0` (allow all IPs) - note: this is less secure but necessary for serverless
+
+### Step 4: Get Connection String
+
+1. Click "Clusters" in the left sidebar
 2. Click "Connect" on your cluster
-3. Select "Drivers"
-4. Copy the connection string (it will look like: `mongodb+srv://username:password@cluster.mongodb.net/`)
-5. Replace `<username>` and `<password>` with your actual credentials
-6. Add `/dreamevents` at the end (or your desired database name)
+3. Select "Drivers" connection method
+4. Copy the connection string
+5. Replace `<username>` and `<password>` with your database user credentials
+6. Replace `<dbname>` with `event_management`
 
 Example:
 ```
-mongodb+srv://admin:securepassword@cluster-name.mongodb.net/dreamevents
+mongodb+srv://event_admin:your_password@cluster0.xxxxx.mongodb.net/event_management?retryWrites=true&w=majority
 ```
 
-### Whitelist IP Addresses
-1. Go to "Security" → "Network Access"
-2. Click "Add IP Address"
-3. For development: Add your local machine IP
-4. For production: Click "Allow access from anywhere" (0.0.0.0/0)
+## Vercel Deployment
 
-## Step 2: Deploy to Vercel
+### Step 1: Connect Git Repository
 
-### Option A: Using Vercel CLI (Recommended)
-```bash
-# Install Vercel CLI
-npm install -g vercel
-
-# Login to Vercel
-vercel login
-
-# Deploy from project directory
-vercel
-
-# Follow prompts to complete deployment
-```
-
-### Option B: Connect GitHub Repository
-1. Push your code to GitHub
-2. Go to [Vercel Dashboard](https://vercel.com/dashboard)
-3. Click "Add New Project"
-4. Select your GitHub repository
-5. Configure build settings:
-   - Build Command: `npm run build:css`
+1. Go to [Vercel Dashboard](https://vercel.com/dashboard)
+2. Click "Add New Project"
+3. Select your GitHub repository
+4. Configure project settings:
+   - Framework: Other (custom)
+   - Build Command: `pip install -r requirements.txt`
    - Output Directory: `.`
-6. Click "Deploy"
 
-## Step 3: Set Environment Variables
+### Step 2: Add Environment Variables
 
-### In Vercel Dashboard
-1. Go to your project settings
-2. Navigate to "Environment Variables"
-3. Add the following variables:
+1. In Vercel dashboard, go to Settings → Environment Variables
+2. Add the following variables:
+   - `MONGODB_URI`: Your MongoDB connection string
+   - `MONGODB_DB`: `event_management`
+   - `JWT_SECRET`: Your JWT secret (at least 32 characters)
 
+### Step 3: Deploy
+
+1. Click "Deploy"
+2. Wait for deployment to complete
+3. Your API will be available at: `https://your-project-name.vercel.app/api`
+
+## API Endpoints
+
+### Authentication
+
+#### Register User
 ```
-MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/dreamevents
-JWT_SECRET=your-very-secure-secret-key-here-change-this
-JWT_EXPIRY=7d
-NODE_ENV=production
-```
+POST /api/auth/register
+Content-Type: application/json
 
-### Local Development
-1. Create a `.env.local` file in the project root:
-```bash
-MONGODB_URI=your_local_mongodb_url
-JWT_SECRET=your_test_secret_key
-JWT_EXPIRY=7d
-NODE_ENV=development
-```
-
-2. Never commit `.env.local` to git (it's in .gitignore)
-
-## Step 4: Verify Deployment
-
-### Check Deployment Status
-1. Visit your Vercel project dashboard
-2. Check the latest deployment status
-3. View deployment logs if needed
-
-### Test API Endpoints
-```bash
-# Example: Test registration
-curl -X POST https://your-app.vercel.app/api/auth \
-  -H "Content-Type: application/json" \
-  -d '{
-    "action": "register",
-    "email": "test@example.com",
-    "password": "password123",
-    "firstName": "John",
-    "lastName": "Doe"
-  }'
-```
-
-## API Documentation
-
-### Authentication Endpoints
-
-#### POST /api/auth
-Register or login users
-
-**Register:**
-```json
 {
-  "action": "register",
   "email": "user@example.com",
-  "password": "password123",
-  "firstName": "John",
-  "lastName": "Doe"
+  "password": "securepassword123",
+  "name": "John Doe",
+  "phone": "+1234567890"
+}
+
+Response: 201 Created
+{
+  "status": "success",
+  "statusCode": 201,
+  "data": {
+    "userId": "507f1f77bcf86cd799439011",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
 }
 ```
 
-**Login:**
-```json
+#### Login User
+```
+POST /api/auth/login
+Content-Type: application/json
+
 {
-  "action": "login",
   "email": "user@example.com",
-  "password": "password123"
+  "password": "securepassword123"
+}
+
+Response: 200 OK
+{
+  "status": "success",
+  "data": {
+    "userId": "507f1f77bcf86cd799439011",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "role": "user",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  }
 }
 ```
 
-Response includes JWT token - use in Authorization header as: `Bearer <token>`
+### Users
 
-### Venues Endpoints
+#### Get Current User Profile
+```
+GET /api/users/profile
+Authorization: Bearer YOUR_JWT_TOKEN
 
-#### GET /api/venues
-Get all venues with pagination and search
+Response: 200 OK
+{
+  "status": "success",
+  "data": {
+    "userId": "507f1f77bcf86cd799439011",
+    "email": "user@example.com",
+    "name": "John Doe",
+    "phone": "+1234567890",
+    "role": "user"
+  }
+}
+```
 
-**Query Parameters:**
-- `page` (default: 1)
-- `limit` (default: 10)
-- `search` - Search by name, location, or city
-- `city` - Filter by city
+#### Update User Profile
+```
+PUT /api/users/profile
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
 
-#### POST /api/venues (Admin only)
-Create a new venue
+{
+  "name": "Jane Doe",
+  "phone": "+0987654321"
+}
 
-**Required Fields:**
-- name, location, city, capacity, pricePerPerson
+Response: 200 OK
+```
 
-#### PUT /api/venues/:id (Admin only)
-Update venue details
+### Venues
 
-#### DELETE /api/venues/:id (Admin only)
-Delete a venue
+#### Get All Venues
+```
+GET /api/venues?page=1&limit=10&location=New%20York
 
-### Packages Endpoints
+Response: 200 OK
+{
+  "status": "success",
+  "data": {
+    "venues": [...],
+    "pagination": {...}
+  }
+}
+```
 
-#### GET /api/packages
-Get all active packages
+#### Create Venue (Admin Only)
+```
+POST /api/venues
+Authorization: Bearer YOUR_ADMIN_TOKEN
+Content-Type: application/json
 
-**Query Parameters:**
-- `page` (default: 1)
-- `limit` (default: 10)
-- `venueId` - Filter by venue
+{
+  "name": "Grand Ballroom",
+  "location": "New York, NY",
+  "capacity": 500,
+  "pricePerHead": 150.00,
+  "amenities": ["WiFi", "Parking"],
+  "photos": []
+}
 
-#### POST /api/packages (Admin only)
-Create a new package
+Response: 201 Created
+```
 
-**Required Fields:**
-- name, venue, price, duration
+#### Get Venue Details
+```
+GET /api/venues/507f1f77bcf86cd799439011
 
-#### PUT /api/packages/:id (Admin only)
-Update package details
+Response: 200 OK
+```
 
-#### DELETE /api/packages/:id (Admin only)
-Delete a package
+#### Update Venue (Admin Only)
+```
+PUT /api/venues/507f1f77bcf86cd799439011
+Authorization: Bearer YOUR_ADMIN_TOKEN
+Content-Type: application/json
 
-### Bookings Endpoints
+{
+  "capacity": 600,
+  "pricePerHead": 175.00
+}
 
-#### GET /api/bookings (Authenticated)
-Get user's bookings or all bookings (if admin)
+Response: 200 OK
+```
 
-#### POST /api/bookings (Authenticated)
-Create a new booking
+#### Delete Venue (Admin Only)
+```
+DELETE /api/venues/507f1f77bcf86cd799439011
+Authorization: Bearer YOUR_ADMIN_TOKEN
 
-**Required Fields:**
-- venue, eventDate, eventTime, numberOfGuests, totalPrice
+Response: 200 OK
+```
 
-#### PUT /api/bookings/:id (Admin only)
-Update booking status
+### Packages
 
-**Fields:**
-- status (pending, confirmed, cancelled, completed)
-- paymentStatus (unpaid, partial, paid)
+#### Get Packages
+```
+GET /api/packages?venueId=507f1f77bcf86cd799439011
 
-#### DELETE /api/bookings/:id (Authenticated)
-Cancel a booking
+Response: 200 OK
+```
 
-### Users Endpoints
+#### Create Package (Admin Only)
+```
+POST /api/packages
+Authorization: Bearer YOUR_ADMIN_TOKEN
+Content-Type: application/json
 
-#### GET /api/users/:id (Authenticated)
-Get user profile
+{
+  "name": "Gold Package",
+  "description": "Premium event package",
+  "price": 10000,
+  "venueId": "507f1f77bcf86cd799439011",
+  "features": ["Premium Decoration", "Catering", "DJ"]
+}
 
-#### PUT /api/users/:id (Authenticated)
-Update user profile
+Response: 201 Created
+```
 
-**Fields:**
-- firstName, lastName, phone
+### Bookings
 
-#### DELETE /api/users/:id (Authenticated)
-Delete user account
+#### Get User Bookings
+```
+GET /api/bookings
+Authorization: Bearer YOUR_JWT_TOKEN
 
-### Contact Endpoints
+Response: 200 OK
+```
 
-#### POST /api/contact
-Submit a contact form
+#### Create Booking
+```
+POST /api/bookings
+Authorization: Bearer YOUR_JWT_TOKEN
+Content-Type: application/json
 
-**Required Fields:**
-- name, email, subject, message
+{
+  "venueId": "507f1f77bcf86cd799439011",
+  "packageId": "507f1f77bcf86cd799439012",
+  "eventDate": "2024-06-15",
+  "guestCount": 150,
+  "totalPrice": 15000,
+  "notes": "Please arrange vegetarian options"
+}
 
-**Optional:**
-- phone
+Response: 201 Created
+```
+
+#### Cancel Booking
+```
+DELETE /api/bookings/507f1f77bcf86cd799439013
+Authorization: Bearer YOUR_JWT_TOKEN
+
+Response: 200 OK
+```
+
+### Contact Messages
+
+#### Submit Contact Message
+```
+POST /api/contact
+Content-Type: application/json
+
+{
+  "name": "John Smith",
+  "email": "john@example.com",
+  "phone": "+1234567890",
+  "message": "I would like to inquire about your wedding packages for June 2024."
+}
+
+Response: 201 Created
+```
+
+### Health Check
+
+```
+GET /api/health
+
+Response: 200 OK
+{"status": "ok"}
+```
+
+## Database Schema
+
+### Users Collection
+```javascript
+{
+  _id: ObjectId,
+  email: String (unique),
+  password: String (hashed with bcrypt),
+  name: String,
+  phone: String,
+  role: String (admin, user),
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Venues Collection
+```javascript
+{
+  _id: ObjectId,
+  name: String,
+  location: String,
+  capacity: Number,
+  pricePerHead: Number,
+  amenities: [String],
+  photos: [String],
+  rating: Number,
+  reviews: Number,
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Packages Collection
+```javascript
+{
+  _id: ObjectId,
+  name: String,
+  description: String,
+  price: Number,
+  venueId: ObjectId (reference to Venues),
+  features: [String],
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Bookings Collection
+```javascript
+{
+  _id: ObjectId,
+  userId: ObjectId (reference to Users),
+  venueId: ObjectId (reference to Venues),
+  packageId: ObjectId (reference to Packages),
+  bookingReference: String (unique),
+  eventDate: String,
+  guestCount: Number,
+  totalPrice: Number,
+  notes: String,
+  status: String (pending, confirmed, cancelled, completed),
+  createdAt: Date,
+  updatedAt: Date
+}
+```
+
+### Contacts Collection
+```javascript
+{
+  _id: ObjectId,
+  name: String,
+  email: String,
+  phone: String,
+  message: String,
+  read: Boolean,
+  createdAt: Date
+}
+```
 
 ## Troubleshooting
 
-### MongoDB Connection Issues
-- Verify connection string is correct
-- Check IP whitelist includes your server
-- Ensure database user password is correct
-- Check NODE_ENV variable is set
+### MongoDB Connection Errors
+
+**Error**: "Failed to connect to MongoDB"
+- Verify `MONGODB_URI` is correct
+- Check if whitelist includes your IP (or 0.0.0.0/0 for Vercel)
+- Ensure database user credentials are correct
 
 ### JWT Token Errors
-- Verify JWT_SECRET is set in environment
-- Ensure token includes "Bearer " prefix in Authorization header
-- Check token hasn't expired (default 7 days)
 
-### 404 Errors on API Routes
-- Verify vercel.json routing configuration
-- Check file names match route structure
-- Ensure files are in `/api` directory
+**Error**: "Unauthorized"
+- Ensure `JWT_SECRET` is set in environment variables
+- Check token format: `Authorization: Bearer <token>`
+- Verify token hasn't expired
 
-### CORS Issues
-- If frontend is on different domain, update API routes to include CORS headers
-- Add this to api functions: `res.setHeader('Access-Control-Allow-Origin', '*');`
+### Admin Access Errors
+
+**Error**: "Admin access required"
+- Ensure user has `role: "admin"` in the database
+- Update user role in MongoDB directly:
+  ```
+  db.users.updateOne({email: "admin@example.com"}, {$set: {role: "admin"}})
+  ```
 
 ## Production Checklist
-- [ ] Change JWT_SECRET to a strong random string
-- [ ] Set NODE_ENV to "production"
-- [ ] Review all environment variables
-- [ ] Enable MongoDB IP whitelist (don't use 0.0.0.0/0)
+
+- [ ] Change JWT_SECRET to a strong random string (min 32 chars)
+- [ ] Verify MongoDB IP whitelist is properly configured
 - [ ] Test all endpoints in production
-- [ ] Set up monitoring/logging
+- [ ] Monitor MongoDB performance
+- [ ] Enable error logging
 - [ ] Back up MongoDB data regularly
-- [ ] Review security middleware in auth functions
+- [ ] Set up automated monitoring alerts
 
-## Local Development
+## Performance Tips
 
-### Install Dependencies
-```bash
-npm install
-```
+1. **Index frequently queried fields** - Already indexed in models
+2. **Use pagination** - Always paginate venue listings
+3. **Cache responses** - Implement caching on frontend
+4. **Monitor database** - Check MongoDB Atlas metrics
 
-### Run CSS Build
-```bash
-npm run watch:css
-```
+## Security Best Practices
 
-### Test API Locally
-```bash
-# You can use Postman or curl to test endpoints
-# Make sure MongoDB is running and .env.local is configured
-```
+1. **Never commit `.env` file** - Keep secrets out of version control
+2. **Change JWT_SECRET** - Use a unique, strong secret (minimum 32 characters)
+3. **Use HTTPS** - Vercel provides free HTTPS
+4. **Whitelist IPs carefully** - For production, consider VPN or private networks
+5. **Regular backups** - MongoDB Atlas provides automated backups
+6. **Monitor access** - Review logs regularly
+
+## Additional Resources
+
+- [MongoDB Atlas Documentation](https://docs.atlas.mongodb.com/)
+- [Vercel Python Support](https://vercel.com/docs/functions/serverless-functions/python)
+- [PyJWT Documentation](https://pyjwt.readthedocs.io/)
+- [bcrypt Documentation](https://github.com/pyca/bcrypt)
 
 ## Support
+
 For issues or questions:
-1. Check MongoDB Atlas documentation: https://docs.atlas.mongodb.com
-2. Check Vercel documentation: https://vercel.com/docs
-3. Review API error responses for specific error messages
+1. Check the Troubleshooting section above
+2. Review MongoDB Atlas logs
+3. Check Vercel deployment logs
+4. Verify environment variables are correctly set
